@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use platformer::animation::Sprite;
-use platformer::{Entity, KeyboardState, LevelManager, Weapon};
+use platformer::{Entity, KeyboardState, LevelManager, Projectile, Weapon, Weapons};
 use sdl2::event::Event;
 use sdl2::image::{InitFlag, LoadTexture};
 use sdl2::keyboard::Keycode;
@@ -38,7 +38,7 @@ fn main() -> Result<(), String> {
 
     let texture_data = Sprite::new("player");
     let mut player: Entity = Entity::new(100.0, 400.0, 32, 32);
-    player.weapon = Weapon::Sword;
+    player.weapon = Weapon::Bow;
     let mut keyboard = KeyboardState::new();
 
     let mut level_manager = LevelManager::new(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -47,6 +47,8 @@ fn main() -> Result<(), String> {
 
     let mut last_time = std::time::Instant::now();
     let mut total_time: f32 = 0.0;
+    let mut projectiles: Vec<Projectile> = Vec::new();
+    let mut mouse_pos: (i32, i32) = (0, 0);
 
     'running: loop {
         let current_time = std::time::Instant::now();
@@ -70,6 +72,31 @@ fn main() -> Result<(), String> {
                 Event::KeyUp {
                     keycode: Some(key), ..
                 } => keyboard.release(key),
+                Event::MouseMotion { x, y, .. } => {
+                    mouse_pos = (x, y);
+                }
+                Event::MouseButtonDown { mouse_btn, .. } => {
+                    if mouse_btn == sdl2::mouse::MouseButton::Left && player.weapon.is_ranged() {
+                        let dx = mouse_pos.0 as f32 - player.pos[0];
+                        let dy = mouse_pos.1 as f32 - player.pos[1];
+                        let len = (dx * dx + dy * dy).sqrt();
+                        if len > 0.0 {
+                            let speed = 500.0;
+                            let vx = (dx / len) * speed;
+                            let vy = (dy / len) * speed;
+                            let damage = player.weapon.get_damage(300);
+                            let projectile = Projectile::new(
+                                player.pos[0],
+                                player.pos[1],
+                                vx,
+                                vy,
+                                damage,
+                                player.weapon.get_type(),
+                            );
+                            projectiles.push(projectile);
+                        }
+                    }
+                }
                 _ => {}
             }
         }
@@ -85,7 +112,7 @@ fn main() -> Result<(), String> {
                 monster.update(&player, &platforms);
 
                 if player.check_collision_with(&monster.entity) {
-                    player.deal_damage_to(&mut monster.entity.clone(), total_time);
+                    player.deal_damage_to(&mut monster.entity, total_time);
                 }
                 if monster.entity.check_collision_with(&player) {
                     monster.entity.deal_damage_to(&mut player, total_time);
@@ -119,6 +146,27 @@ fn main() -> Result<(), String> {
                 }
             }
         }
+
+        for projectile in projectiles.iter_mut() {
+            projectile.update(dt);
+        }
+        projectiles.retain(|p| p.is_alive());
+
+        for projectile in &projectiles {
+            let monsters = &mut level_manager.levels[level].monsters;
+            for monster in monsters.iter_mut() {
+                let dx = projectile.pos[0] - monster.entity.pos[0];
+                let dy = projectile.pos[1] - monster.entity.pos[1];
+                let dist = (dx * dx + dy * dy).sqrt();
+                if dist < 20.0 {
+                    monster.entity.take_damage(projectile.damage);
+                    monster.entity.statusevect = projectile.damage_type;
+                    monster.entity.last_damage_time = total_time;
+                    break;
+                }
+            }
+        }
+
         level_manager.check_level_transition(&mut player);
 
         canvas.set_draw_color(Color::RGB(100, 200, 100));
@@ -132,6 +180,18 @@ fn main() -> Result<(), String> {
         canvas
             .fill_rect(player.to_rect())
             .map_err(|e| e.to_string())?;
+
+        canvas.set_draw_color(Color::RGB(255, 255, 0));
+        for projectile in &projectiles {
+            canvas
+                .fill_rect(Rect::new(
+                    projectile.pos[0] as i32,
+                    projectile.pos[1] as i32,
+                    8,
+                    8,
+                ))
+                .map_err(|e| e.to_string())?;
+        }
 
         canvas.set_draw_color(Color::RGB(80, 0, 0));
         canvas

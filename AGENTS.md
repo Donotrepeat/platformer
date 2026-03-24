@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This is a Rust-based platformer game using the SDL2 library (`sdl2 = "0.38.0"`). The project is in early development with basic entity physics and weapon traits.
+This is a Rust-based platformer game using the SDL2 library (`sdl2 = "0.38.0"`). The game features entity physics, weapon traits, enemy AI behaviors, and a level management system.
 
 ## Build Commands
 
@@ -64,7 +64,7 @@ cargo fmt --check
 - **Functions**: `snake_case` (e.g., `update_position`, `calculate_damage`)
 - **Structs/Enums**: `PascalCase` (e.g., `Player`, `DamageType`)
 - **Constants**: `SCREAMING_SNAKE_CASE` (e.g., `TIMESTEP`, `GRAVITY`)
-- **Traits**: `PascalCase` (e.g., `Weapons`, `Renderable`)
+- **Traits**: `PascalCase` (e.g., `Weapons`, `Controller`)
 - Avoid Dutch/non-English variable names (existing code uses Dutch like `snelheid` - prefer English)
 
 ### Imports
@@ -153,13 +153,56 @@ struct Player {
 
 ```
 src/
-├── main.rs      # Entry point, module declarations
-└── player.rs    # Player entity, physics, traits
+├── main.rs        # Entry point, SDL2 game loop, rendering, input
+├── lib.rs         # Core engine, exports
+├── levels.rs      # Level and LevelManager with 3 levels
+├── animation.rs   # Sprite and Animation structs
+└── platforms.rs   # Platform collision geometry
 ```
 
 ## Current Modules
 
-- `player`: Contains `Entity<W>` struct with physics (velocity, gravity, friction), weapon trait system, and damage types
+- `lib.rs`: Core engine with Entity, Monster, Controller traits, Weapon system, Projectile, DamageType, KeyboardState
+- `levels.rs`: Level/LevelManager with 3 pre-made levels and monster spawning
+- `animation.rs`: Sprite and Animation structs for sprite rendering
+- `platforms.rs`: Platform collision geometry with friction
+
+### Key Systems
+
+- **Entity**: Player/monster base with physics (velocity, gravity, friction), health, weapons
+- **Weapons**: Trait-based weapon system (NoWeapon, BaseWeapon, Sword, Bow) with damage types and ranged capability
+- **Projectile**: Arrow projectile for bow attacks - straight line movement, despawns after 2 seconds
+- **DamageType**: Status effects (Fire, Poison, Normal, Bleeding, Healing)
+- **Controller**: AI behavior traits (AggressiveController, ConstantController, EvasiveController, PassiveController)
+- **Behavior**: Enemy behaviors (Aggressive, Constant, Evasive, Passive)
+- **LevelManager**: Multi-level system with transition detection
+
+### Input Controls
+- **Movement**: Arrow keys or WASD
+- **Jump**: Space, Up, or W
+- **Aim**: Mouse position
+- **Shoot**: Left mouse button (only when Bow equipped)
+
+## Current TODOs
+
+### Bugs (Priority: High)
+- [x] **Fix damage**: `main.rs:88` clones entity instead of passing reference - damage never applied
+- [x] **Fix level transition**: Player repositioning not handled correctly when switching levels
+
+### Features (Priority: Medium)
+- [x] More weapons (add Bow with ranged attack)
+- [x] Ranged weapons/aimed weapons (bow + mouse aiming)
+- [x] Aiming system (mouse position + left click to fire)
+- [ ] Status effect animations/indicators
+- [ ] Animation integration (sprites not fully wired up)
+
+### Completed
+- [x] Status effects (Fire, Poison, Bleeding, Healing)
+- [x] More enemy types (Aggressive, Constant, Evasive, Passive)
+- [x] Add characters (Entity, Monster)
+- [x] Fix monster movement (Controller traits)
+- [x] Fix damage (entity clone issue)
+- [x] Fix level transition (player repositioning)
 
 ## Testing Strategy
 

@@ -94,21 +94,38 @@ impl LevelManager {
     pub fn check_level_transition(&mut self, player: &mut crate::Entity) -> bool {
         let level = &self.levels[self.current_level_index];
         let mut transitioned = false;
+        let transition_direction: i32; // -1 = went left, 1 = went right
 
         if player.pos[0] < level.bounds.left as f32 - 32.0 {
             if self.current_level_index > 0 {
                 self.current_level_index -= 1;
+                transition_direction = -1;
                 transitioned = true;
             } else {
                 player.pos[0] = level.bounds.left as f32;
+                transition_direction = 0;
             }
         } else if player.pos[0] > level.bounds.right as f32 {
             if self.current_level_index < self.levels.len() - 1 {
                 self.current_level_index += 1;
+                transition_direction = 1;
                 transitioned = true;
             } else {
                 player.pos[0] = level.bounds.right as f32 - 32.0;
+                transition_direction = 0;
             }
+        } else {
+            transition_direction = 0;
+        }
+
+        if transitioned {
+            let new_level = &self.levels[self.current_level_index];
+            if transition_direction == 1 {
+                player.pos[0] = new_level.bounds.left as f32 + 50.0;
+            } else if transition_direction == -1 {
+                player.pos[0] = new_level.bounds.right as f32 - 50.0;
+            }
+            player.velocity[0] = 0.0;
         }
 
         if player.pos[1] > level.bounds.bottom as f32 + 100.0

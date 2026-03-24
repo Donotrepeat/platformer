@@ -2,6 +2,8 @@ pub mod animation;
 pub mod levels;
 pub mod platforms;
 
+pub use animation::Animation;
+pub use animation::Sprite;
 pub use levels::{Level, LevelBounds, LevelManager};
 pub use platforms::Platform;
 
@@ -68,6 +70,7 @@ pub trait Weapons: std::fmt::Debug + Clone + 'static {
     fn get_range(&self) -> [i32; 2];
     fn get_damage(&self, distance: i32) -> f32;
     fn get_type(&self) -> DamageType;
+    fn is_ranged(&self) -> bool;
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -78,6 +81,7 @@ pub enum Weapon {
     None,
     BaseWeapon,
     Sword,
+    Bow,
 }
 
 impl Weapons for NoWeapon {
@@ -91,6 +95,9 @@ impl Weapons for NoWeapon {
     fn get_type(&self) -> DamageType {
         DamageType::Normal
     }
+    fn is_ranged(&self) -> bool {
+        false
+    }
 }
 
 impl Weapon {
@@ -99,14 +106,20 @@ impl Weapon {
             Weapon::None => [0, 0],
             Weapon::BaseWeapon => [100, 200],
             Weapon::Sword => [10, 400],
+            Weapon::Bow => [100, 600],
         }
     }
 
     pub fn get_damage(&self, distance: i32) -> f32 {
+        let range = self.get_range();
+        if distance < range[0] || distance > range[1] {
+            return 0.0;
+        }
         match self {
             Weapon::None => 0.0,
             Weapon::BaseWeapon => 2.0 * (1000.0 / distance.max(1) as f32),
             Weapon::Sword => 20.0 * (1000.0 / distance.max(1) as f32),
+            Weapon::Bow => 15.0 * (1000.0 / distance.max(1) as f32),
         }
     }
 
@@ -115,6 +128,7 @@ impl Weapon {
             Weapon::None => DamageType::Normal,
             Weapon::BaseWeapon => DamageType::Normal,
             Weapon::Sword => DamageType::Bleeding,
+            Weapon::Bow => DamageType::Normal,
         }
     }
 }
@@ -129,6 +143,41 @@ impl Weapons for Weapon {
     }
     fn get_type(&self) -> DamageType {
         self.get_type()
+    }
+
+    fn is_ranged(&self) -> bool {
+        matches!(self, Weapon::Bow)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Projectile {
+    pub pos: [f32; 2],
+    pub velocity: [f32; 2],
+    pub damage: f32,
+    pub damage_type: DamageType,
+    pub lifetime: f32,
+}
+
+impl Projectile {
+    pub fn new(x: f32, y: f32, vx: f32, vy: f32, damage: f32, damage_type: DamageType) -> Self {
+        Self {
+            pos: [x, y],
+            velocity: [vx, vy],
+            damage,
+            damage_type,
+            lifetime: 2.0,
+        }
+    }
+
+    pub fn update(&mut self, dt: f32) {
+        self.pos[0] += self.velocity[0] * dt;
+        self.pos[1] += self.velocity[1] * dt;
+        self.lifetime -= dt;
+    }
+
+    pub fn is_alive(&self) -> bool {
+        self.lifetime > 0.0
     }
 }
 
